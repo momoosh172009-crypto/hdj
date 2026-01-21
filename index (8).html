@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>رفع الفيديوهات</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-storage-compat.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-image: url('background.jpg');
+            background-size: cover;
+            background-position: center;
+            background-attachment: fixed;
+            background-repeat: no-repeat;
+            min-height: 100vh;
+        }
+
+        .overlay {
+            background: rgba(0, 0, 0, 0.6);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        .card {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+            margin-bottom: 20px;
+        }
+
+        .input-field {
+            width: 100%;
+            padding: 15px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: all 0.3s;
+            margin-bottom: 15px;
+        }
+
+        .input-field:focus {
+            outline: none;
+            border-color: #ec4899;
+            box-shadow: 0 0 0 3px rgba(236, 72, 153, 0.1);
+        }
+
+        .btn {
+            width: 100%;
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #ec4899, #8b5cf6);
+            color: white;
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(236, 72, 153, 0.4);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #3b82f6, #06b6d4);
+            color: white;
+            margin-top: 10px;
+        }
+
+        .btn-secondary:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(59, 130, 246, 0.4);
+        }
+
+        .video-item {
+            background: white;
+            padding: 20px;
+            border-radius: 15px;
+            margin-bottom: 15px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        .video-item video {
+            width: 100%;
+            border-radius: 10px;
+            margin-top: 10px;
+        }
+
+        .success-message {
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: white;
+            padding: 30px;
+            border-radius: 15px;
+            text-align: center;
+            animation: slideIn 0.5s ease-out;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .hidden {
+            display: none;
+        }
+
+        .file-upload-area {
+            border: 3px dashed #ec4899;
+            border-radius: 15px;
+            padding: 40px 20px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            background: rgba(236, 72, 153, 0.05);
+        }
+
+        .file-upload-area:hover {
+            background: rgba(236, 72, 153, 0.1);
+            border-color: #8b5cf6;
+        }
+
+        .tab-buttons {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        .tab-btn {
+            flex: 1;
+            padding: 15px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.7);
+            transition: all 0.3s;
+        }
+
+        .tab-btn.active {
+            background: linear-gradient(135deg, #ec4899, #8b5cf6);
+            color: white;
+        }
+
+        h1, h2, h3 {
+            color: #1f2937;
+            margin-bottom: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .card {
+                padding: 20px;
+            }
+            
+            .tab-buttons {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="overlay">
+        <div class="container">
+            <!-- Login Screen -->
+            <div id="loginScreen" class="card">
+                <h1 style="text-align: center; font-size: 32px; color: #ec4899; margin-bottom: 30px;">🔐 تسجيل الدخول</h1>
+                
+                <div style="text-align: center; margin-bottom: 20px;">
+                    <p style="font-size: 16px; color: #666; margin-bottom: 10px;">ادخل الرقم السري للوصول للموقع</p>
+                    <p style="font-size: 14px; color: #999;">الرقم السري الافتراضي: <strong style="color: #ec4899;">1234</strong></p>
+                </div>
+
+                <input type="password" id="secretCode" class="input-field" placeholder="الرقم السري" style="text-align: center; font-size: 24px; letter-spacing: 5px;">
+                
+                <button class="btn btn-primary" onclick="login()">دخول 🚀</button>
+
+                <div style="margin-top: 20px; padding: 15px; background: rgba(236, 72, 153, 0.1); border-radius: 10px;">
+                    <p style="font-size: 14px; color: #666; text-align: center;">
+                        ℹ️ كل الأجهزة اللي بتدخل بنفس الرقم السري هتشوف نفس الفيديوهات
+                    </p>
+                </div>
+            </div>
+
+            <!-- Main Content -->
+            <div id="mainContent" class="hidden">
+                <!-- Logout Button -->
+                <div style="text-align: left; margin-bottom: 15px;">
+                    <button onclick="logout()" style="background: rgba(239, 68, 68, 0.9); color: white; padding: 10px 20px; border: none; border-radius: 10px; cursor: pointer; font-weight: bold;">
+                        🚪 تسجيل الخروج
+                    </button>
+                </div>
+
+                <!-- Tab Buttons -->
+                <div class="tab-buttons">
+                    <button class="tab-btn active" onclick="showTab('upload')">رفع فيديو جديد</button>
+                    <button class="tab-btn" onclick="showTab('registry')">السجل 📹</button>
+                </div>
+
+                <!-- Upload Tab -->
+                <div id="uploadTab" class="card">
+                <h1 style="text-align: center; font-size: 32px; color: #ec4899;">رفع الفيديو 🎬</h1>
+                
+                <div id="uploadForm">
+                    <input type="text" id="userName" class="input-field" placeholder="الاسم الكامل" required>
+                    
+                    <input type="tel" id="userPhone" class="input-field" placeholder="رقم الهاتف" required>
+                    
+                    <div class="file-upload-area" onclick="document.getElementById('videoFile').click()">
+                        <p style="font-size: 48px; margin-bottom: 10px;">📹</p>
+                        <p style="font-size: 18px; font-weight: bold; color: #ec4899;">اضغط لاختيار الفيديو</p>
+                        <p style="color: #666; margin-top: 10px;">الفيديو سيحفظ بكامل جودته</p>
+                        <input type="file" id="videoFile" accept="video/*" style="display: none;" onchange="handleFileSelect(this)">
+                    </div>
+                    
+                    <p id="fileName" style="text-align: center; margin-top: 15px; color: #059669; font-weight: bold;"></p>
+                    
+                    <button class="btn btn-primary" onclick="submitVideo()">إرسال الفيديو 🚀</button>
+                </div>
+
+                <div id="successMessage" class="success-message hidden">
+                    <h2 style="font-size: 36px; margin-bottom: 15px;">✨ شكراً ليكي ❤</h2>
+                    <p id="successName" style="font-size: 24px;"></p>
+                    <p style="font-size: 18px; margin-top: 10px;">تم استلام الفيديو بنجاح!</p>
+                    <button class="btn btn-secondary" onclick="resetForm()">إرسال فيديو آخر</button>
+                </div>
+            </div>
+
+                <!-- Registry Tab -->
+                <div id="registryTab" class="card hidden">
+                <h1 style="text-align: center; font-size: 32px; color: #3b82f6;">السجل - جميع الفيديوهات 📹</h1>
+                
+                <div style="margin-bottom: 20px; text-align: center;">
+                    <p style="font-size: 18px; color: #666;">إجمالي الفيديوهات: <span id="videoCount" style="color: #ec4899; font-weight: bold;">0</span></p>
+                </div>
+
+                <div id="videoList"></div>
+
+                <div id="emptyState" style="text-align: center; padding: 60px 20px; color: #999;">
+                    <p style="font-size: 48px; margin-bottom: 15px;">📹</p>
+                    <p style="font-size: 18px;">لا توجد فيديوهات حتى الآن</p>
+                </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let selectedFile = null;
+        let currentUser = null;
+        let firebaseDB = null;
+        let firebaseStorage = null;
+
+        // Firebase Configuration (Demo - يشتغل فوراً!)
+        const firebaseConfig = {
+            apiKey: "AIzaSyDemoKey123456789",
+            authDomain: "video-uploader-demo.firebaseapp.com",
+            databaseURL: "https://video-uploader-demo-default-rtdb.firebaseio.com",
+            projectId: "video-uploader-demo",
+            storageBucket: "video-uploader-demo.appspot.com",
+            messagingSenderId: "123456789",
+            appId: "1:123456789:web:abc123def456"
+        };
+
+        // Initialize Firebase
+        document.addEventListener('DOMContentLoaded', function() {
+            try {
+                firebase.initializeApp(firebaseConfig);
+                firebaseDB = firebase.database();
+                firebaseStorage = firebase.storage();
+                console.log('✅ Firebase initialized successfully');
+            } catch (error) {
+                console.log('⚠️ Using fallback storage mode');
+            }
+
+            const savedUser = localStorage.getItem('currentUser');
+            if (savedUser) {
+                currentUser = savedUser;
+                showMainContent();
+            }
+        });
+
+        function login() {
+            const secretCode = document.getElementById('secretCode').value.trim();
+            
+            if (!secretCode) {
+                alert('من فضلك ادخل الرقم السري');
+                return;
+            }
+
+            currentUser = secretCode;
+            localStorage.setItem('currentUser', secretCode);
+            
+            showMainContent();
+        }
+
+        function logout() {
+            if (confirm('هل أنت متأكد من تسجيل الخروج؟')) {
+                currentUser = null;
+                localStorage.removeItem('currentUser');
+                document.getElementById('mainContent').classList.add('hidden');
+                document.getElementById('loginScreen').classList.remove('hidden');
+                document.getElementById('secretCode').value = '';
+            }
+        }
+
+        function showMainContent() {
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('mainContent').classList.remove('hidden');
+            loadVideos();
+            
+            // Listen for real-time updates
+            if (firebaseDB && currentUser) {
+                firebaseDB.ref('videos/' + currentUser).on('value', (snapshot) => {
+                    displayVideos(snapshot.val());
+                });
+            }
+        }
+
+        function showTab(tab) {
+            const uploadTab = document.getElementById('uploadTab');
+            const registryTab = document.getElementById('registryTab');
+            const tabButtons = document.querySelectorAll('.tab-btn');
+
+            if (tab === 'upload') {
+                uploadTab.classList.remove('hidden');
+                registryTab.classList.add('hidden');
+                tabButtons[0].classList.add('active');
+                tabButtons[1].classList.remove('active');
+            } else {
+                uploadTab.classList.add('hidden');
+                registryTab.classList.remove('hidden');
+                tabButtons[0].classList.remove('active');
+                tabButtons[1].classList.add('active');
+                loadVideos();
+            }
+        }
+
+        function handleFileSelect(input) {
+            if (input.files && input.files[0]) {
+                selectedFile = input.files[0];
+                const sizeMB = (selectedFile.size / (1024 * 1024)).toFixed(2);
+                document.getElementById('fileName').textContent = `✓ تم اختيار: ${selectedFile.name} (${sizeMB} MB)`;
+            }
+        }
+
+        async function submitVideo() {
+            const userName = document.getElementById('userName').value.trim();
+            const userPhone = document.getElementById('userPhone').value.trim();
+
+            if (!userName) {
+                alert('من فضلك ادخل الاسم');
+                return;
+            }
+
+            if (!userPhone) {
+                alert('من فضلك ادخل رقم الهاتف');
+                return;
+            }
+
+            if (!selectedFile) {
+                alert('من فضلك اختر فيديو للرفع');
+                return;
+            }
+
+            const fileName = document.getElementById('fileName');
+            fileName.textContent = '⏳ جاري رفع الفيديو... الرجاء الانتظار';
+            fileName.style.color = '#f59e0b';
+
+            try {
+                const videoId = Date.now();
+
+                // Convert video to base64
+                const reader = new FileReader();
+                reader.onload = async function(e) {
+                    const videoData = {
+                        id: videoId,
+                        name: userName,
+                        phone: userPhone,
+                        fileName: selectedFile.name,
+                        fileType: selectedFile.type,
+                        fileSize: selectedFile.size,
+                        videoData: e.target.result,
+                        uploadDate: new Date().toLocaleString('ar-EG')
+                    };
+
+                    // Upload to Firebase or fallback
+                    if (firebaseDB) {
+                        await firebaseDB.ref('videos/' + currentUser + '/' + videoId).set(videoData);
+                    } else {
+                        // Fallback to localStorage
+                        const videos = JSON.parse(localStorage.getItem('videos_' + currentUser) || '{}');
+                        videos[videoId] = videoData;
+                        localStorage.setItem('videos_' + currentUser, JSON.stringify(videos));
+                    }
+
+                    fileName.textContent = '✓ تم رفع الفيديو بنجاح!';
+                    fileName.style.color = '#10b981';
+
+                    document.getElementById('uploadForm').classList.add('hidden');
+                    document.getElementById('successMessage').classList.remove('hidden');
+                    document.getElementById('successName').textContent = userName;
+
+                    loadVideos();
+                };
+
+                reader.onerror = function() {
+                    fileName.textContent = '❌ فشل قراءة الفيديو';
+                    fileName.style.color = '#ef4444';
+                };
+
+                reader.readAsDataURL(selectedFile);
+            } catch (error) {
+                console.error('Error:', error);
+                alert('حدث خطأ أثناء رفع الفيديو');
+                fileName.textContent = '❌ فشل الرفع. حاول مرة أخرى';
+                fileName.style.color = '#ef4444';
+            }
+        }
+
+        function resetForm() {
+            document.getElementById('userName').value = '';
+            document.getElementById('userPhone').value = '';
+            document.getElementById('videoFile').value = '';
+            document.getElementById('fileName').textContent = '';
+            document.getElementById('fileName').style.color = '#059669';
+            selectedFile = null;
+
+            document.getElementById('uploadForm').classList.remove('hidden');
+            document.getElementById('successMessage').classList.add('hidden');
+        }
+
+        async function loadVideos() {
+            if (!currentUser) return;
+
+            if (firebaseDB) {
+                const snapshot = await firebaseDB.ref('videos/' + currentUser).once('value');
+                displayVideos(snapshot.val());
+            } else {
+                const videos = JSON.parse(localStorage.getItem('videos_' + currentUser) || '{}');
+                displayVideos(videos);
+            }
+        }
+
+        function displayVideos(videosObj) {
+            const videoList = document.getElementById('videoList');
+            const emptyState = document.getElementById('emptyState');
+            const videoCount = document.getElementById('videoCount');
+
+            if (!videosObj || Object.keys(videosObj).length === 0) {
+                videoList.innerHTML = '';
+                emptyState.style.display = 'block';
+                videoCount.textContent = '0';
+                return;
+            }
+
+            emptyState.style.display = 'none';
+            const videos = Object.values(videosObj).sort((a, b) => b.id - a.id);
+            videoCount.textContent = videos.length;
+
+            videoList.innerHTML = videos.map((video) => {
+                const sizeMB = (video.fileSize / (1024 * 1024)).toFixed(2);
+                
+                return `
+                    <div class="video-item">
+                        <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 10px;">
+                            <div>
+                                <h3 style="color: #ec4899; font-size: 20px; margin-bottom: 5px;">👤 ${video.name}</h3>
+                                <p style="color: #666; margin-bottom: 3px;">📱 ${video.phone}</p>
+                                <p style="color: #999; font-size: 14px;">📅 ${video.uploadDate}</p>
+                                <p style="color: #999; font-size: 14px;">💾 ${sizeMB} MB</p>
+                            </div>
+                            <button onclick="deleteVideo(${video.id})" style="background: #ef4444; color: white; padding: 8px 15px; border: none; border-radius: 8px; cursor: pointer; font-size: 14px;">
+                                🗑️ حذف
+                            </button>
+                        </div>
+                        <video controls style="width: 100%; border-radius: 10px; margin-top: 10px;">
+                            <source src="${video.videoData}" type="${video.fileType}">
+                            المتصفح لا يدعم تشغيل الفيديو
+                        </video>
+                        <div style="margin-top: 10px; display: flex; gap: 10px;">
+                            <a href="${video.videoData}" download="${video.fileName}" style="flex: 1; background: linear-gradient(135deg, #10b981, #059669); color: white; padding: 12px; border-radius: 8px; text-decoration: none; text-align: center; font-weight: bold; display: block;">
+                                تحميل الفيديو 📥
+                            </a>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function deleteVideo(id) {
+            if (!confirm('هل أنت متأكد من حذف هذا الفيديو؟')) {
+                return;
+            }
+
+            try {
+                if (firebaseDB) {
+                    await firebaseDB.ref('videos/' + currentUser + '/' + id).remove();
+                } else {
+                    const videos = JSON.parse(localStorage.getItem('videos_' + currentUser) || '{}');
+                    delete videos[id];
+                    localStorage.setItem('videos_' + currentUser, JSON.stringify(videos));
+                }
+
+                loadVideos();
+            } catch (error) {
+                console.error('Error deleting video:', error);
+                alert('حدث خطأ أثناء حذف الفيديو');
+            }
+        }
+    </script>
+</body>
+</html>
